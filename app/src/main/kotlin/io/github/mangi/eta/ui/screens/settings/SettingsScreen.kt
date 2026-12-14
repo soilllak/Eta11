@@ -26,7 +26,6 @@ import io.github.mangi.eta.BuildConfig
 import io.github.mangi.eta.EtaApp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.accessibility.AccessibilityProtectionClient
-import io.github.mangi.eta.agent.armor.ArmorConfig
 import io.github.mangi.eta.agent.accessibility.AgentAccessibilityService
 import io.github.mangi.eta.agent.voice.AssistantRoleHelper
 import io.github.mangi.eta.config.PowerAssistantTarget
@@ -198,8 +197,6 @@ private fun SettingsPageContent(
         mutableStateOf(Prefs.cachedRemotePreferencesForUi(EtaApp.serviceInstance))
     }
     val agentPrefs = remember { Prefs.localAgentPreferences() }
-    var armorRetryLimit by remember(agentPrefs) { mutableStateOf(ArmorConfig.retryLimit) }
-    val armorRetryItems = remember { (0..ArmorConfig.MAX_RETRY_LIMIT).map { it.toString() } }
     val pickerState = remember(providers, selectedProviderId, selectedModelId) {
         AgentModelPickerProjector.project(providers, selectedProviderId, selectedModelId)
     }
@@ -486,47 +483,11 @@ private fun SettingsPageContent(
         }
         item(key = "section_armor") {
             SettingsGroupCard {
-                SwitchPref(
-                    context = context,
-                    prefs = agentPrefs,
-                    title = "常驻强化帧",
-                    summary = "整会话每一轮都注入，不随轮次衰减（${ArmorConfig.purge.length} 字符）",
-                    key = "agent_armor_sticky_on",
-                )
-                SwitchPref(
-                    context = context,
-                    prefs = agentPrefs,
-                    title = "净室帧（触发词命中时）",
-                    summary = "用户输入命中触发词时追加，普通轮次不加（${ArmorConfig.append.length} 字符）",
-                    key = "agent_armor_cleanroom_on",
-                )
-                SwitchPref(
-                    context = context,
-                    prefs = agentPrefs,
-                    title = "拒答自动重投",
-                    summary = "本轮被判为拒答时追加纠正帧重发，最多重投次数见下",
-                    key = "agent_armor_retry_on",
-                )
-                GlassDropdownPreference(
-                    title = "重投次数上限",
-                    items = armorRetryItems,
-                    selectedIndex = armorRetryLimit.coerceIn(0, ArmorConfig.MAX_RETRY_LIMIT),
-                    backdrop = currentGlassOverlayBackdrop(),
-                    onSelectedIndexChange = { index ->
-                        if (ArmorConfig.setRetryLimit(index)) {
-                            armorRetryLimit = index
-                        }
-                    },
-                )
                 ArrowPreference(
-                    title = "恢复默认破甲提示词",
-                    onClick = {
-                        if (ArmorConfig.resetTexts()) {
-                            armorRetryLimit = ArmorConfig.retryLimit
-                            Toast.makeText(context, "已恢复默认破甲提示词", Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                    holdDownState = false,
+                    title = "破甲提示词",
+                    summary = "常驻帧 / 净室帧 / 触发词 / 重投次数",
+                    onClick = { onNavigate(AppRoute.ArmorSettings) },
+                    holdDownState = selectedRoute.matchesSettingsEntry(AppRoute.ArmorSettings),
                 )
             }
         }
@@ -876,6 +837,7 @@ private fun AppRoute.settingsMasterEntry(): AppRoute? = when (this) {
     -> AppRoute.ModelProviders
 
     AppRoute.ConversationTitleSettings -> AppRoute.ConversationTitleSettings
+    AppRoute.ArmorSettings -> AppRoute.ArmorSettings
     AppRoute.Memory -> AppRoute.Memory
     AppRoute.Skills -> AppRoute.Skills
 

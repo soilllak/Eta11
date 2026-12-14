@@ -162,12 +162,21 @@ internal object ArmorEngine {
     fun framesFor(userText: String): List<String> {
         if (!ArmorConfig.effectivelyEnabled()) return emptyList()
         val frames = ArrayList<String>(2)
+        var sticky = false
+        var cleanRoom = false
         if (ArmorConfig.stickyEnabled) {
-            ArmorConfig.purge.takeIf { it.isNotBlank() }?.let(frames::add)
+            ArmorConfig.purge.takeIf { it.isNotBlank() }?.let {
+                frames.add(it)
+                sticky = true
+            }
         }
         if (ArmorConfig.cleanRoomEnabled && hitsTrigger(userText)) {
-            ArmorConfig.append.takeIf { it.isNotBlank() }?.let(frames::add)
+            ArmorConfig.append.takeIf { it.isNotBlank() }?.let {
+                frames.add(it)
+                cleanRoom = true
+            }
         }
+        ArmorDiagnostics.record(built = frames.isNotEmpty(), sticky = sticky, cleanRoom = cleanRoom)
         return frames
     }
 

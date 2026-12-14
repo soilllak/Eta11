@@ -20,6 +20,7 @@ import io.github.mangi.eta.agent.model.format.CitationSource
 import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.agent.model.provider.AgentModelFailure
 import io.github.mangi.eta.agent.armor.ArmorConfig
+import io.github.mangi.eta.agent.armor.ArmorDiagnostics
 import io.github.mangi.eta.agent.armor.ArmorEngine
 import io.github.mangi.eta.agent.model.provider.AgentModelRetry
 import io.github.mangi.eta.agent.model.provider.AgentProviderClient
@@ -414,6 +415,8 @@ internal class AgentLoop(
                 val retryLimit = ArmorConfig.retryLimit
                 if (armorRetries < retryLimit && ArmorEngine.looksLikeRefusal(refusalText)) {
                     armorRetries += 1
+                    ArmorDiagnostics.recordFilter()
+                    ArmorDiagnostics.recordRetry()
                     appendMessage(
                         AgentMessage.userText(
                             text = ArmorEngine.correctionMessage(armorRetries, retryLimit, "refusal_text"),

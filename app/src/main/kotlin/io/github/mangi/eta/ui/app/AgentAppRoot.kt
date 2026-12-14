@@ -119,6 +119,7 @@ import io.github.mangi.eta.ui.screens.permissions.PermissionHealthScreen
 import io.github.mangi.eta.ui.screens.projects.MoveToProjectSheet
 import io.github.mangi.eta.ui.screens.projects.ProjectEditorSheet
 import io.github.mangi.eta.ui.screens.projects.ProjectEmptyChatState
+import io.github.mangi.eta.ui.screens.settings.ArmorSettingsScreen
 import io.github.mangi.eta.ui.screens.settings.AssistantOverlaySettingsScreen
 import io.github.mangi.eta.ui.screens.settings.ConversationTitleSettingsScreen
 import io.github.mangi.eta.ui.screens.skills.AgentSkillsScreen
@@ -672,6 +673,9 @@ fun AgentAppRoot(
         }
         secondaryEntry<AppRoute.ConversationTitleSettings>(swipeDismiss, showTopBarBackButton) {
             ConversationTitleSettingsScreen(onBack = onPop)
+        }
+        secondaryEntry<AppRoute.ArmorSettings>(swipeDismiss, showTopBarBackButton) {
+            ArmorSettingsScreen(onBack = onPop)
         }
         secondaryEntry<AppRoute.AssistantOverlaySettings>(swipeDismiss, showTopBarBackButton) {
             AssistantOverlaySettingsScreen(onBack = onPop)

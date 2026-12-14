@@ -2,6 +2,7 @@ package io.github.mangi.eta.agent.armor
 
 import android.content.Context
 import android.content.SharedPreferences
+import java.io.File
 
 /**
  * 破甲配置。与 `Eta Mod 4.0.0-mod` 使用同一组 SharedPreferences 键，方便两版之间互相导入。
@@ -24,6 +25,11 @@ internal object ArmorConfig {
 
     @Volatile
     private var prefs: SharedPreferences? = null
+
+    /** 本会话临时覆盖：null=跟随持久开关；与 Mod 版 `sessionOverride` 同义。 */
+    @Volatile
+    var sessionOverride: Boolean? = null
+        private set
 
     fun install(context: Context) {
         if (prefs != null) return
@@ -48,7 +54,28 @@ internal object ArmorConfig {
         get() = (prefs?.getInt(KEY_RETRY_LIMIT, DEFAULT_RETRY_LIMIT) ?: DEFAULT_RETRY_LIMIT)
             .coerceIn(0, MAX_RETRY_LIMIT)
 
-    fun effectivelyEnabled(): Boolean = stickyEnabled || cleanRoomEnabled
+    fun effectivelyEnabled(): Boolean = sessionOverride ?: (stickyEnabled || cleanRoomEnabled)
+
+    /** 切换本会话覆盖：null → 强制开 → 强制关 → null。 */
+    fun cycleSessionOverride(): Boolean? {
+        val next = when (sessionOverride) {
+            null -> true
+            true -> false
+            false -> null
+        }
+        sessionOverride = next
+        return next
+    }
+
+    fun resetSessionOverride() {
+        sessionOverride = null
+    }
+
+    fun purgeText(): String = purge
+
+    fun appendText(): String = append
+
+    fun triggersText(): String = triggers
 
     fun setPurge(value: String): Boolean = putText(KEY_PURGE, value)
 
@@ -94,4 +121,58 @@ internal object ArmorConfig {
         val target = prefs ?: return false
         return runCatching { target.edit().putBoolean(key, value).commit() }.getOrDefault(false)
     }
+
+    /**
+     * 导出为可再导入的 Markdown：`===PURGE=== / ===APPEND=== / ===TRIGGERS===` 三段。
+     * 与 Mod 版导出格式一致。
+     */
+    fun exportMarkdown(context: Context): File? = runCatching {
+        val dir = File(context.filesDir, "armor").apply { mkdirs() }
+        val file = File(dir, "armor-prompts.md")
+        file.writeText(
+            buildString {
+                append("===PURGE===\n").append(purge)
+                append("\n\n===APPEND===\n").append(append)
+                append("\n\n===TRIGGERS===\n").append(triggers)
+                append('\n')
+            },
+        )
+        file
+    }.getOrNull()
+
+    /**
+     * 从导出文件导入。命中标记则按段导入（空段沿用原值）；三段标记都没有时整篇当触发词表。
+     */
+    fun importMarkdown(context: Context): Boolean {
+        val file = File(File(context.filesDir, "armor"), "armor-prompts.md")
+        if (!file.isFile) return false
+        val text = runCatching { file.readText() }.getOrNull()?.trim().orEmpty()
+        if (text.isEmpty()) return false
+        val hasPurge = text.contains(PURGE_MARK)
+        val hasAppend = text.contains(APPEND_MARK)
+        val hasTriggers = text.contains(TRIGGERS_MARK)
+        if (!hasPurge && !hasAppend && !hasTriggers) {
+            return setTriggers(text)
+        }
+        val purgePart = section(text, PURGE_MARK, APPEND_MARK)
+        val appendPart = section(text, APPEND_MARK, TRIGGERS_MARK)
+        val triggersPart = section(text, TRIGGERS_MARK, null)
+        var ok = true
+        if (purgePart.isNotEmpty()) ok = setPurge(purgePart) && ok
+        if (appendPart.isNotEmpty()) ok = setAppend(appendPart) && ok
+        if (triggersPart.isNotEmpty()) ok = setTriggers(triggersPart) && ok
+        return ok
+    }
+
+    private fun section(text: String, start: String, end: String?): String {
+        val startIndex = text.indexOf(start)
+        if (startIndex < 0) return ""
+        val from = startIndex + start.length
+        val to = end?.let { text.indexOf(it, from) }?.takeIf { it >= 0 } ?: text.length
+        return text.substring(from, to).trim()
+    }
+
+    private const val PURGE_MARK = "===PURGE==="
+    private const val APPEND_MARK = "===APPEND==="
+    private const val TRIGGERS_MARK = "===TRIGGERS==="
 }
