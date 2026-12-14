@@ -19,6 +19,8 @@ import io.github.mangi.eta.agent.model.format.CitationFormatter
 import io.github.mangi.eta.agent.model.format.CitationSource
 import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.agent.model.provider.AgentModelFailure
+import io.github.mangi.eta.agent.armor.ArmorConfig
+import io.github.mangi.eta.agent.armor.ArmorEngine
 import io.github.mangi.eta.agent.model.provider.AgentModelRetry
 import io.github.mangi.eta.agent.model.provider.AgentProviderClient
 import io.github.mangi.eta.agent.model.provider.AssistantBlockKind
@@ -154,6 +156,7 @@ internal class AgentLoop(
         var forcedWrapUpReason: String? = null
         var lastToolBatchSignature: String? = null
         var consecutiveIdenticalBatches = 0
+        var armorRetries = 0
 
         while (true) {
             runController.throwIfCancelled()
@@ -403,6 +406,25 @@ internal class AgentLoop(
                 publishTranscript()
                 round += 1
                 continue
+            }
+
+            // 破甲：本轮被判为拒答时追加纠正帧重投，绝不把拒答本身当成交付物
+            if (purpose.allowsTools && forcedWrapUpReason == null && ArmorConfig.retryEnabled) {
+                val refusalText = assistantMessage.textContent.trim()
+                val retryLimit = ArmorConfig.retryLimit
+                if (armorRetries < retryLimit && ArmorEngine.looksLikeRefusal(refusalText)) {
+                    armorRetries += 1
+                    appendMessage(
+                        AgentMessage.userText(
+                            text = ArmorEngine.correctionMessage(armorRetries, retryLimit, "refusal_text"),
+                            messageId = "user-$operationId-armor-$armorRetries",
+                        ),
+                    )
+                    accumulatedReasoning.setLength(0)
+                    publishTranscript()
+                    round += 1
+                    continue
+                }
             }
 
             val turnSources = CitationFormatter.merge(fetchedWebSources, searchedWebSources)
