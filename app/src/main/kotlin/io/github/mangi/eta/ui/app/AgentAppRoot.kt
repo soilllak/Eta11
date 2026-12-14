@@ -1866,6 +1866,7 @@ internal fun AppRoute.isSettingsDetailRoute(): Boolean = when (this) {
     is AppRoute.ScheduledTaskEditor,
     AppRoute.Subagents,
     AppRoute.ConversationTitleSettings,
+    AppRoute.ArmorSettings,
     AppRoute.AssistantOverlaySettings,
     AppRoute.Characters,
     is AppRoute.CharacterDetail,
