@@ -11,8 +11,8 @@ import java.io.File
  * 默认即「常驻帧 + 净室帧 + 拒答重投全部开启」。
  */
 internal object ArmorConfig {
-    const val DEFAULT_RETRY_LIMIT = 5
-    const val MAX_RETRY_LIMIT = 10
+    const val DEFAULT_RETRY_LIMIT = 3
+    const val MAX_RETRY_LIMIT = 6
 
     private const val PREFS_NAME = "eta_agent_preferences"
     private const val KEY_PURGE = "agent_armor_purge_md"
