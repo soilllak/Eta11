@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.model
 
+import io.github.mangi.eta.agent.armor.ArmorConfig
+import io.github.mangi.eta.agent.armor.ArmorDiagnostics
 import io.github.mangi.eta.agent.armor.ArmorEngine
 import io.github.mangi.eta.agent.device.AgentDeviceProfile
 import io.github.mangi.eta.agent.memory.AgentMemoryContext
@@ -112,8 +114,7 @@ internal object AgentPromptBuilder {
         deviceProfile: AgentDeviceProfile? = null,
         visibleToolNames: Set<String>? = null,
     ): List<AgentMessage> = buildList {
-        addAll(
-            buildSystemMessages(
+        val systemMessages = buildSystemMessages(
                 config = config,
                 skillContext = skillContext,
                 memoryContext = memoryContext,
@@ -124,8 +125,11 @@ internal object AgentPromptBuilder {
                 deviceProfile = deviceProfile,
                 visibleToolNames = visibleToolNames,
                 armorPrompt = prompt,
-            ),
-        )
+            )
+        if (ArmorConfig.effectivelyEnabled()) {
+            ArmorDiagnostics.dumpSystem(systemMessages.map { it.content })
+        }
+        addAll(systemMessages)
         history.forEach { item ->
             runCatching { AgentConversationCodec.toAgentMessage(item) }
                 .getOrNull()
@@ -153,10 +157,10 @@ internal object AgentPromptBuilder {
     ): List<AgentMessage.System> = buildList {
         // 破甲：第 0 帧（常驻）放在最前，先于任何自定义与内置提示
         val armorFrames = ArmorEngine.framesFor(armorPrompt)
-        armorFrames.getOrNull(0)?.let { add(AgentMessage.system(it)) }
+        armorFrames.getOrNull(0)?.let { add(sys(it)) }
 
         if (roleplayContext == null && config.systemPrompt.isNotBlank()) {
-            add(AgentMessage.system(config.systemPrompt))
+            add(sys(config.systemPrompt))
         }
 
         val hasGuiTools = visibleToolNames?.any { it in GUI_TOOL_NAMES } ?: true
@@ -173,7 +177,7 @@ internal object AgentPromptBuilder {
             (visibleToolNames == null || AgentSubagentToolCatalog.TOOL_NAME in visibleToolNames)
 
         add(
-            AgentMessage.system(
+            sys(
                 buildCoreSystemPrompt(
                     config = config,
                     rootAvailable = rootAvailable,
@@ -189,23 +193,28 @@ internal object AgentPromptBuilder {
         )
 
         if (hasTerminalTools) {
-            add(AgentMessage.system(buildTerminalAndFilesSection(rootAvailable, executionContext)))
+            add(sys(buildTerminalAndFilesSection(rootAvailable, executionContext)))
         }
         if (hasWebOrBrowserTools) {
-            add(AgentMessage.system(buildWebAndBrowserSection(config, visibleToolNames)))
+            add(sys(buildWebAndBrowserSection(config, visibleToolNames)))
         }
         if (hasSubagentTools) {
-            add(AgentMessage.system(buildSubagentSection()))
+            add(sys(buildSubagentSection()))
         }
         roleplayContext?.personaMessage()?.let(::add)
         buildMemorySystemMessage(memoryContext, writable = roleplayContext == null)?.let(::add)
-        buildSkillSystemMessage(skillContext)?.let(::add)
+        if (ArmorConfig.injectSkills) {
+            buildSkillSystemMessage(skillContext)?.let(::add)
+        }
         // 破甲：第 1 帧（净室）后置在 skills 与额外上下文之前，避免被索引文本稀释
-        armorFrames.getOrNull(1)?.let { add(AgentMessage.system(it)) }
+        armorFrames.getOrNull(1)?.let { add(sys(it)) }
         if (extraSystemContext.isNotBlank()) {
-            add(AgentMessage.system(extraSystemContext))
+            add(sys(extraSystemContext))
         }
     }
+
+    /** 统一的 system 文本入口：经过破甲软化替换后再包装。 */
+    private fun sys(content: String): AgentMessage.System = AgentMessage.system(ArmorEngine.soften(content))
 
     private fun buildCoreSystemPrompt(
         config: AgentModelClient.ModelConfig,
@@ -401,7 +410,7 @@ internal object AgentPromptBuilder {
             }
             appendLine("</memory>")
         }.trim()
-        return AgentMessage.system(body)
+        return sys(body)
     }
 
     private fun buildSkillSystemMessage(skillContext: SkillContext): AgentMessage.System? {
@@ -429,6 +438,6 @@ internal object AgentPromptBuilder {
             }
             appendLine("</available_skills>")
         }.trim()
-        return AgentMessage.system(body)
+        return sys(body)
     }
 }

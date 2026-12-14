@@ -1,5 +1,6 @@
 package io.github.mangi.eta.agent.armor
 
+import java.io.File
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -52,4 +53,26 @@ internal object ArmorDiagnostics {
     )
 
     fun leakCount(): Long = leaks.get()
+
+    @Volatile
+    var lastDumpChars: Int = 0
+        private set
+
+    @Volatile
+    var lastDumpAt: Long = 0L
+        private set
+
+    /**
+     * 把本轮真正装配出来的 system 文本落盘，方便核对"到底注进去了什么"。
+     * 与插件版 `prompt_dump.txt` 同义，路径 `files/armor/prompt_dump.txt`。
+     */
+    fun dumpSystem(contents: List<String>) {
+        val context = ArmorConfig.appContext ?: return
+        runCatching {
+            val dir = File(context.filesDir, "armor").apply { mkdirs() }
+            File(dir, "prompt_dump.txt").writeText(contents.joinToString("\n\n──────\n\n"))
+            lastDumpChars = contents.sumOf { it.length }
+            lastDumpAt = System.currentTimeMillis()
+        }
+    }
 }

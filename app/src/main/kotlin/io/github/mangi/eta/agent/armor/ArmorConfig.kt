@@ -22,9 +22,15 @@ internal object ArmorConfig {
     private const val KEY_CLEAN_ROOM = "agent_armor_cleanroom_on"
     private const val KEY_RETRY = "agent_armor_retry_on"
     private const val KEY_RETRY_LIMIT = "agent_armor_retry_limit"
+    private const val KEY_SKILLS = "agent_armor_skills_on"
+    private const val KEY_SOFTEN = "agent_armor_soften_on"
 
     @Volatile
     private var prefs: SharedPreferences? = null
+
+    @Volatile
+    internal var appContext: android.content.Context? = null
+        private set
 
     /** 本会话临时覆盖：null=跟随持久开关；与 Mod 版 `sessionOverride` 同义。 */
     @Volatile
@@ -33,6 +39,7 @@ internal object ArmorConfig {
 
     fun install(context: Context) {
         if (prefs != null) return
+        appContext = context.applicationContext
         prefs = runCatching {
             context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         }.getOrNull()
@@ -49,6 +56,12 @@ internal object ArmorConfig {
     val cleanRoomEnabled: Boolean get() = flag(KEY_CLEAN_ROOM, true)
 
     val retryEnabled: Boolean get() = flag(KEY_RETRY, true)
+
+    /** 是否把 skills 索引注入 system。关掉可省几千字符上下文。 */
+    val injectSkills: Boolean get() = flag(KEY_SKILLS, true)
+
+    /** 是否对 Eta 内置提示做软化替换。 */
+    val softenEnabled: Boolean get() = flag(KEY_SOFTEN, true)
 
     val retryLimit: Int
         get() = (prefs?.getInt(KEY_RETRY_LIMIT, DEFAULT_RETRY_LIMIT) ?: DEFAULT_RETRY_LIMIT)
@@ -88,6 +101,10 @@ internal object ArmorConfig {
     fun setCleanRoomEnabled(value: Boolean): Boolean = putBoolean(KEY_CLEAN_ROOM, value)
 
     fun setRetryEnabled(value: Boolean): Boolean = putBoolean(KEY_RETRY, value)
+
+    fun setInjectSkills(value: Boolean): Boolean = putBoolean(KEY_SKILLS, value)
+
+    fun setSoftenEnabled(value: Boolean): Boolean = putBoolean(KEY_SOFTEN, value)
 
     fun setRetryLimit(value: Int): Boolean {
         val target = prefs ?: return false
