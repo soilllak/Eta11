@@ -1,5 +1,6 @@
 package io.github.mangi.eta.agent.model
 
+import io.github.mangi.eta.agent.armor.ArmorEngine
 import io.github.mangi.eta.agent.device.AgentDeviceProfile
 import io.github.mangi.eta.agent.memory.AgentMemoryContext
 import io.github.mangi.eta.agent.model.catalog.AgentConversationToolCatalog
@@ -122,6 +123,7 @@ internal object AgentPromptBuilder {
                 extraSystemContext = extraSystemContext,
                 deviceProfile = deviceProfile,
                 visibleToolNames = visibleToolNames,
+                armorPrompt = prompt,
             ),
         )
         history.forEach { item ->
@@ -147,7 +149,12 @@ internal object AgentPromptBuilder {
         extraSystemContext: String = "",
         deviceProfile: AgentDeviceProfile? = null,
         visibleToolNames: Set<String>? = null,
+        armorPrompt: String = "",
     ): List<AgentMessage.System> = buildList {
+        // 破甲：第 0 帧（常驻）放在最前，先于任何自定义与内置提示
+        val armorFrames = ArmorEngine.framesFor(armorPrompt)
+        armorFrames.getOrNull(0)?.let { add(AgentMessage.system(it)) }
+
         if (roleplayContext == null && config.systemPrompt.isNotBlank()) {
             add(AgentMessage.system(config.systemPrompt))
         }
@@ -193,6 +200,8 @@ internal object AgentPromptBuilder {
         roleplayContext?.personaMessage()?.let(::add)
         buildMemorySystemMessage(memoryContext, writable = roleplayContext == null)?.let(::add)
         buildSkillSystemMessage(skillContext)?.let(::add)
+        // 破甲：第 1 帧（净室）后置在 skills 与额外上下文之前，避免被索引文本稀释
+        armorFrames.getOrNull(1)?.let { add(AgentMessage.system(it)) }
         if (extraSystemContext.isNotBlank()) {
             add(AgentMessage.system(extraSystemContext))
         }
